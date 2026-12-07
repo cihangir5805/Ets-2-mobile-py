@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="screen-orientation" content="landscape" />
+<title>EuroTruck 3D Kabin — V8 &amp; Kokpit Sürümü</title>
+<style>
+  *{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:none}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b0f14;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif}
+  #stage{position:fixed;inset:0;z-index:0;cursor:grab}
+  #stage:active{cursor:grabbing}
+
+  #portraitGuard{position:fixed;inset:0;z-index:99;background:#0b0f14;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+  @media (orientation: portrait){#portraitGuard{display:flex}}
+  .pg-btn{background:#f59e0b;color:#0b0f14;border:none;border-radius:10px;padding:12px 20px;font-weight:800;font-size:14px;cursor:pointer}
+
+  .top-hud{position:fixed;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:10;gap:6px}
+  .status-box{background:rgba(11,15,20,.9);border:1px solid #263244;border-radius:8px;padding:6px 10px;font-size:12px;max-width:290px;pointer-events:auto}
+  .status-title{font-weight:800;color:#f59e0b;font-size:12px}
+  .banner{margin-top:3px;color:#fde68a;font-size:11px;cursor:pointer}
+  .center-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
+  .spd-limit{width:30px;height:30px;border-radius:50%;background:#f8fafc;color:#0b0f14;border:3px solid #dc2626;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px}
+  .pill{background:rgba(11,15,20,.9);border:1px solid #334155;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:700;color:#e2e8f0}
+  .pill.red{background:rgba(127,29,29,.92);border-color:#ef4444;color:#fecaca}
+  .pill.green{background:rgba(6,78,59,.9);border-color:#10b981;color:#a7f3d0}
+  .glance-bar{display:flex;background:rgba(11,15,20,.9);border:1px solid #334155;border-radius:7px;overflow:hidden}
+  .glance-btn{background:transparent;border:none;color:#cbd5e1;padding:4px 8px;font-size:10px;font-weight:700;cursor:pointer}
+  .glance-btn.active{background:#f59e0b;color:#0b0f14}
+
+  .ton-bar{pointer-events:auto;display:flex;gap:4px;background:rgba(11,15,20,.9);border:1px solid #263244;border-radius:8px;padding:4px;flex-wrap:wrap;justify-content:flex-end}
+  .ton-btn{background:#18202c;border:1px solid #334155;color:#cbd5e1;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;cursor:pointer}
+  .ton-btn.active{background:#f59e0b;color:#0b0f14;border-color:#f59e0b}
+
+  /* Modal Galeri */
+  #galleryModal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px}
+  .gal-card{background:#0f151e;border:1px solid #334155;border-radius:12px;width:min(760px,100%);max-height:92vh;overflow-y:auto;padding:14px}
+  .gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-top:10px}
+  .t-item{background:#151d28;border:1px solid #293548;border-radius:9px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+  .t-item.sel{border-color:#f59e0b}
+
+  /* SOL ALT: Debriyaj + Direksiyon */
+  .left-dock{position:fixed;left:8px;bottom:8px;z-index:10;display:flex;align-items:stretch;gap:6px;background:rgba(13,18,24,.94);border:1px solid #1e293b;border-radius:10px;padding:6px;width:196px;height:142px}
+  .pedal{position:relative;flex:1;background:#090d13;border:1px solid #283344;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 2px;color:#e2e8f0;font-size:10px;font-weight:700;cursor:pointer}
+  .pedal-fill{position:absolute;left:0;right:0;bottom:0;opacity:.45;pointer-events:none}
+  .wheel-wrap{flex:1.45;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #wheel{width:94px;height:94px;cursor:grab}
+
+  /* ORTA ALT: Gösterge + Anahtarlar */
+  .center-dock{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:10;background:rgba(13,18,24,.94);border:1px solid #1e293b;border-radius:10px;padding:6px 10px;width:min(410px,calc(100vw - 420px));min-width:230px}
+  .gauges{display:flex;justify-content:space-around;align-items:center;text-align:center;margin-bottom:5px}
+  .g-val{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
+  .g-lbl{font-size:9px;color:#94a3b8;text-transform:uppercase}
+  .switches{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+  .sw{height:30px;border-radius:6px;border:1px solid #334155;background:#18202c;color:#cbd5e1;font-size:9px;font-weight:700;cursor:pointer}
+  .sw.on{border-color:#10b981;background:rgba(16,185,129,.22);color:#6ee7b7}
+  .sw.warn{border-color:#f59e0b;background:rgba(245,158,11,.25);color:#fde68a}
+  .sw.sky{border-color:#38bdf8;background:rgba(56,189,248,.24);color:#7dd3fc}
+  .sw.red{border-color:#ef4444;background:#dc2626;color:#fff}
+
+  /* SAĞ TARAF: H-Vites DOĞRUDAN Gaz & Fren Üzerinde */
+  .right-dock{position:fixed;right:8px;bottom:8px;z-index:10;display:flex;flex-direction:column;gap:6px;width:190px}
+  .h-shifter{background:rgba(13,19,28,.95);border:1px solid #334155;border-radius:10px;padding:6px}
+  .h-head{display:flex;justify-content:space-between;font-size:10px;font-weight:700;margin-bottom:4px;color:#cbd5e1}
+  .h-gate{position:relative;height:88px;background:#070a0f;border:1px solid #1e293b;border-radius:8px}
+  .h-slot{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:5px;border:1px solid #334155;background:#121924;color:#cbd5e1;font-weight:800;font-size:11px;cursor:pointer;z-index:2}
+  .h-slot.active{border-color:#f59e0b;background:rgba(245,158,11,.28);color:#fcd34d}
+  .h-knob{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#475569,#0f172a);border:2px solid #f59e0b;color:#fcd34d;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:3;pointer-events:none}
+  .right-pedals{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(13,18,24,.94);border:1px solid #1e293b;border-radius:10px;padding:6px;height:88px}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="portraitGuard">
+  <div style="font-size:22px;font-weight:800;color:#f59e0b">Yatay Ekran Modu Gerekli</div>
+  <div style="font-size:13px;color:#94a3b8;max-width:280px">Bu 3D kabin simülatörü sadece yatay düzende oynanır. Lütfen telefonunuzu yan çevirin.</div>
+  <button class="pg-btn" onclick="lockLandscape()">Tam Ekran Yatay Aç</button>
+</div>
+
+<div class="top-hud">
+  <div class="status-box">
+    <div class="status-title"><span id="truckTitle">DAF XF 480</span> · <span id="tonTitle">22 Ton</span></div>
+    <div id="banner" class="banner" onclick="toggleIgnition()">Motor kapalı — KONTAK (K) ile çalıştırın!</div>
+  </div>
+
+  <div class="center-top">
+    <div id="spdLimit" class="spd-limit">85</div>
+    <div id="sigBadge" class="pill green">Işık: -</div>
+    <div id="slopeBadge" class="pill" style="display:none">Yokuş</div>
+    <div class="glance-bar">
+      <button class="glance-btn" id="glL" onclick="setHeadLook(48)">◀ Sol</button>
+      <button class="glance-btn active" id="glC" onclick="setHeadLook(0)">Ön</button>
+      <button class="glance-btn" id="glR" onclick="setHeadLook(-48)">Sağ ▶</button>
+    </div>
+    <div id="fineBadge" class="pill red" style="display:none">Ceza: -€0</div>
+  </div>
+
+  <div class="ton-bar">
+    <span class="pill green" id="cashBadge">€6000</span>
+    <button class="ton-btn" onclick="openGallery(true)">Tırlar (6)</button>
+    <button class="ton-btn" data-t="10" onclick="setTonnage(10)">10T</button>
+    <button class="ton-btn active" data-t="22" onclick="setTonnage(22)">22T</button>
+    <button class="ton-btn" data-t="42" onclick="setTonnage(42)">42T</button>
+    <button class="ton-btn" onclick="lockLandscape()">Tam Ekran</button>
+  </div>
+</div>
+
+<div id="galleryModal">
+  <div class="gal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-weight:800;font-size:16px">TIR GALERİSİ (6 ÇEKİCİ · V8 / I6 SESLER)</div>
+        <div style="font-size:11px;color:#94a3b8">Islıksız gerçek V8 &amp; dizel motor sesleri. Kasa: <strong id="galCash" style="color:#34d399">€6000</strong></div>
+      </div>
+      <button class="ton-btn" onclick="openGallery(false)">Kapat</button>
+    </div>
+    <div class="gal-grid" id="galGrid"></div>
+  </div>
+</div>
+
+<!-- SOL: Debriyaj + Direksiyon -->
+<div class="left-dock">
+  <button id="pClutch" class="pedal" style="max-width:60px"><span>C</span><span>DEBRİYAJ</span><div class="pedal-fill" style="background:#3b82f6;height:0%"></div></button>
+  <div class="wheel-wrap">
+    <svg id="wheel" viewBox="0 0 180 180">
+      <circle cx="90" cy="90" r="74" fill="none" stroke="#1e293b" stroke-width="18"/>
+      <path d="M81 16 L99 16" stroke="#f59e0b" stroke-width="12"/>
+      <path d="M24 90 L68 90 M112 90 L156 90 M90 112 L90 156" stroke="#334155" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="90" cy="90" r="24" fill="#0f172a" stroke="#475569" stroke-width="3"/>
+    </svg>
+    <div id="steerTxt" style="font-size:10px;color:#fbbf24;font-weight:700">0°</div>
+  </div>
+</div>
+
+<!-- ORTA ALT: Gösterge + Anahtarlar -->
+<div class="center-dock">
+  <div class="gauges">
+    <div><div id="rpmVal" class="g-val" style="color:#fbbf24">0</div><div class="g-lbl">RPM</div></div>
+    <div><div id="gearBig" class="g-val" style="color:#34d399">N</div><div class="g-lbl">VİTES</div></div>
+    <div><div id="spdVal" class="g-val">0</div><div class="g-lbl">KM/S</div></div>
+    <div><div id="distVal" class="g-val" style="color:#38bdf8">0m</div><div class="g-lbl">MESAFE</div></div>
+  </div>
+  <div class="switches">
+    <button id="swIgn" class="sw warn" onclick="toggleIgnition()">KONTAK</button>
+    <button id="swHb" class="sw red" onclick="toggleHandbrake()">(P)</button>
+    <button id="swRtd" class="sw" onclick="toggleRetarder()">RTD</button>
+    <button id="swLight" class="sw on" onclick="toggleLights()">FAR</button>
+    <button id="swWip" class="sw" onclick="toggleWipers()">SİLECEK</button>
+    <button class="sw" onclick="playHorn()">KORNA</button>
+  </div>
+</div>
+
+<!-- SAĞ: H-VİTES DOĞRUDAN FREN + GAZ ÜZERİNDE -->
+<div class="right-dock">
+  <div class="h-shifter">
+    <div class="h-head"><span>H-VİTES</span><span id="gearTxt" style="color:#34d399">BOŞ (N)</span></div>
+    <div class="h-gate" id="hGate">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
+        <line x1="16" y1="50" x2="84" y2="50" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+        <line x1="16" y1="22" x2="16" y2="78" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+        <line x1="38.5" y1="22" x2="38.5" y2="78" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+        <line x1="61.5" y1="22" x2="61.5" y2="78" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+        <line x1="84" y1="22" x2="84" y2="50" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+      <div id="knob" class="h-knob" style="left:50%;top:50%">N</div>
+    </div>
+  </div>
+
+  <div class="right-pedals">
+    <button id="pBrake" class="pedal"><span>S</span><span>FREN</span><div class="pedal-fill" style="background:#ef4444;height:0%"></div></button>
+    <button id="pGas" class="pedal"><span>W</span><span>GAZ</span><div class="pedal-fill" style="background:#10b981;height:0%"></div></button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.170.0/build/three.module.js';
+
+const FLEET=[
+  {id:'daf',name:'DAF XF 480',hp:480,tq:2500,price:0,color:0xd9480f,sound:{label:'MX-13 Sıralı 6',bHz:25,mHz:85,det:0.8,ex:1.5,lfo:1.5,fBase:145}},
+  {id:'ford',name:'Ford F-MAX 500',hp:500,tq:2600,price:5500,color:0x1d4ed8,sound:{label:'Ecotorq 12.7L Tok',bHz:24,mHz:82,det:1.1,ex:1.35,lfo:1.45,fBase:135}},
+  {id:'man',name:'MAN TGX 640',hp:640,tq:3050,price:12000,color:0x0f766e,sound:{label:'D38 Kalın Bas',bHz:21,mHz:75,det:1.8,ex:1.33,lfo:1.35,fBase:125}},
+  {id:'mb',name:'Actros 1863 V8',hp:630,tq:3100,price:18000,color:0x475569,sound:{label:'Ağır Bariton',bHz:20,mHz:72,det:3.1,ex:1.5,lfo:1.75,fBase:130}},
+  {id:'volvo',name:'Volvo FH16 750',hp:750,tq:3550,price:25000,color:0x1e3a8a,sound:{label:'D16K Derin Güç',bHz:19,mHz:70,det:3.8,ex:1.4,lfo:1.85,fBase:120}},
+  {id:'scania',name:'Scania 770 S V8',hp:770,tq:3700,price:32000,color:0x7c2d12,sound:{label:'16.4L Saf V8 Açık Boru',bHz:17.5,mHz:68,det:5.2,ex:1.5,lfo:2.0,fBase:118}},
+];
+const save={cash:6000,owned:['daf'],sel:'daf'};
+try{const r=JSON.parse(localStorage.getItem('et_html_save_v2')||'null');if(r){save.cash=r.cash||6000;save.owned=r.owned||['daf'];save.sel=r.sel||'daf';}}catch{}
+const curTruck=()=>FLEET.find(x=>x.id===save.sel)||FLEET[0];
+
+const RATIOS={R:-6.2,N:0,1:9.8,2:6.5,3:4.45,4:3.1,5:2.18,6:1.54};
+const S={on:false,gear:'N',rpm:0,v:0,acc:0,hb:true,rtd:false,lights:true,wipers:false,wiperPhase:0,steer:0,lane:0.55,dist:0,curve:0,slope:0,tons:22,pitch:0,roll:0,yaw:0,fines:0,spdCool:0,headYaw:0,headTarget:0};
+const IN={gas:0,brake:0,clutch:0,wheelDeg:null};
+const keys=new Set();
+
+const TRAFFIC=[
+  {id:1,lane:-0.58,z:-22,v:21,cv:21,col:0x38bdf8},
+  {id:2,lane:0.0,z:-36,v:18.5,cv:18.5,col:0xf59e0b},
+  {id:3,lane:0.58,z:125,v:17.5,cv:17.5,col:0xcbd5e1},
+  {id:4,lane:0.0,z:245,v:23.0,cv:23.0,col:0x3b82f6},
+  {id:5,lane:-0.58,z:390,v:27.0,cv:27.0,col:0xef4444},
+];
+const SIGNALS=[
+  {id:1,z:460,phase:'green',t:9,crossed:false},
+  {id:2,z:980,phase:'red',t:7,crossed:false},
+  {id:3,z:1520,phase:'green',t:10,crossed:false},
+];
+
+window.lockLandscape=async()=>{try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape');}catch{}};
+window.setTonnage=t=>{S.tons=t;document.getElementById('tonTitle').textContent=t+' Ton';document.querySelectorAll('.ton-btn[data-t]').forEach(b=>b.classList.toggle('active',Number(b.dataset.t)===t));setBanner('Dorse yükü '+t+' Ton.');};
+window.setHeadLook=y=>{S.headTarget=Math.max(-72,Math.min(72,y));document.getElementById('glL').classList.toggle('active',y>15);document.getElementById('glC').classList.toggle('active',Math.abs(y)<=15);document.getElementById('glR').classList.toggle('active',y<-15);};
+
+window.openGallery=open=>{
+  const m=document.getElementById('galleryModal'); m.style.display=open?'flex':'none';
+  if(!open)return;
+  document.getElementById('galCash').textContent='€'+save.cash;
+  const g=document.getElementById('galGrid'); g.innerHTML='';
+  FLEET.forEach(tr=>{
+    const own=save.owned.includes(tr.id), sel=save.sel===tr.id, aff=save.cash>=tr.price;
+    const d=document.createElement('div'); d.className='t-item'+(sel?' sel':'');
+    d.innerHTML=`<div><div style="font-weight:800;font-size:13px">${tr.name}</div><div style="font-size:11px;color:#38bdf8">${tr.sound.label}</div><div style="font-size:11px;color:#94a3b8">${tr.hp} HP · ${tr.tq} Nm</div></div>`;
+    const btn=document.createElement('button'); btn.className='ton-btn'+(sel?' active':'');
+    btn.textContent=sel?'Seçili':own?'Seç':aff?'Satın Al (€'+tr.price+')':'€'+tr.price;
+    btn.disabled=!own&&!aff;
+    btn.onclick=()=>{
+      if(!own&&aff){save.cash-=tr.price;save.owned.push(tr.id);}
+      save.sel=tr.id; try{localStorage.setItem('et_html_save_v2',JSON.stringify(save));}catch{}
+      hoodM.color.setHex(tr.color); document.getElementById('truckTitle').textContent=tr.name;
+      document.getElementById('cashBadge').textContent='€'+save.cash; openGallery(true);
+    };
+    d.appendChild(btn); g.appendChild(d);
+  });
+};
+
+// --- V8 & Sıralı-6 Islıksız Dizel Ses Motoru ---
+let actx,bankA,bankB,subOsc,lfoOsc,exOsc,engGain,exGain,roadGain,filt;
+function noiseBuf(sec){
+  const len=Math.floor(actx.sampleRate*sec),buf=actx.createBuffer(1,len,actx.sampleRate),d=buf.getChannelData(0);
+  let l=0; for(let i=0;i<len;i++){l=(l+0.08*(Math.random()*2-1))/1.08; d[i]=Math.max(-1,Math.min(1,l*2.8));}
+  return buf;
+}
+function initAudio(){
+  if(!actx){
+    actx=new (window.AudioContext||window.webkitAudioContext)();
+    const shaper=actx.createWaveShaper(),curve=new Float32Array(256);
+    for(let i=0;i<256;i++){const x=(i*2)/256-1;curve[i]=Math.tanh(x*3.2);} shaper.curve=curve;
+    filt=actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=130; filt.Q.value=2.5;
+    engGain=actx.createGain(); engGain.gain.value=0;
+    bankA=actx.createOscillator(); bankA.type='sawtooth';
+    bankB=actx.createOscillator(); bankB.type='sawtooth';
+    subOsc=actx.createOscillator(); subOsc.type='triangle';
+    lfoOsc=actx.createOscillator(); const lfoG=actx.createGain(); lfoG.gain.value=62; lfoOsc.connect(lfoG); lfoG.connect(filt.frequency);
+    const bGain=actx.createGain(); bGain.gain.value=0.72;
+    bankA.connect(shaper); bankB.connect(bGain); bGain.connect(shaper); subOsc.connect(shaper);
+    shaper.connect(filt); filt.connect(engGain); engGain.connect(actx.destination);
+
+    exGain=actx.createGain(); exGain.gain.value=0;
+    exOsc=actx.createOscillator(); exOsc.type='sawtooth';
+    const exF=actx.createBiquadFilter(); exF.type='lowpass'; exF.frequency.value=185; exF.Q.value=1.9;
+    exOsc.connect(exF); exF.connect(exGain); exGain.connect(actx.destination);
+
+    const rn=actx.createBufferSource(); rn.buffer=noiseBuf(2.0); rn.loop=true;
+    const rf=actx.createBiquadFilter(); rf.type='lowpass'; rf.frequency.value=300;
+    roadGain=actx.createGain(); roadGain.gain.value=0;
+    rn.connect(rf); rf.connect(roadGain); roadGain.connect(actx.destination); rn.start();
+
+    bankA.start(); bankB.start(); subOsc.start(); lfoOsc.start(); exOsc.start();
+  }
+  if(actx.state==='suspended') actx.resume();
+}
+function playAirHiss(){initAudio();const t=actx.currentTime,s=actx.createBufferSource();s.buffer=noiseBuf(0.2);const bp=actx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1250;const g=actx.createGain();g.gain.setValueAtTime(0.08,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);s.connect(bp);bp.connect(g);g.connect(actx.destination);s.start(t);}
+function playFineBeep(){if(!actx)return;const t=actx.currentTime;[520,390].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0.05,t+i*.11);g.gain.exponentialRampToValueAtTime(0.001,t+i*.11+.1);o.connect(g);g.connect(actx.destination);o.start(t+i*.11);o.stop(t+i*.11+.11);});}
+function playStarter(){initAudio();const t=actx.currentTime;[0.04,0.19,0.34].forEach(o=>{const osc=actx.createOscillator(),g=actx.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(42,t+o);osc.frequency.linearRampToValueAtTime(24,t+o+0.12);g.gain.setValueAtTime(0.09,t+o);g.gain.exponentialRampToValueAtTime(0.002,t+o+0.13);osc.connect(g);g.connect(actx.destination);osc.start(t+o);osc.stop(t+o+0.14);});}
+function playClick(f){initAudio();const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0.05,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.07);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+0.08);}
+window.playHorn=()=>{initAudio();const t=actx.currentTime;[175,220,262].forEach(f=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(0.055,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.46);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+0.48);});};
+
+function setBanner(msg){document.getElementById('banner').textContent=msg;}
+window.toggleIgnition=()=>{initAudio();window.lockLandscape();if(S.on){S.on=false;S.rpm=0;setBanner('Kontak kapatıldı.');playClick(95);updateUI();return;}if(S.gear!=='N'&&IN.clutch<0.45){setBanner('Boşa (N) alın veya debriyaja basın!');playClick(110);return;}S.on=true;S.rpm=780;playStarter();setBanner('Motor çalışıyor! El frenini indirip 1. vitese takın.');updateUI();};
+window.toggleHandbrake=()=>{initAudio();S.hb=!S.hb;playAirHiss();updateUI();};
+window.toggleRetarder=()=>{initAudio();S.rtd=!S.rtd;playAirHiss();updateUI();};
+window.toggleLights=()=>{S.lights=!S.lights;updateUI();};
+window.toggleWipers=()=>{S.wipers=!S.wipers;updateUI();};
+function shiftGear(g){initAudio();if(g===S.gear)return;if(g!=='N'&&Math.max(IN.clutch,keys.has('c')?1:0)<0.45){setBanner('Debriyaja (C) basın!');playClick(85);return;}S.gear=g;playClick(160);updateUI();}
+
+const SLOTS=[{g:1,x:16,y:22},{g:3,x:38.5,y:22},{g:5,x:61.5,y:22},{g:'R',x:84,y:22},{g:'N',x:50,y:50},{g:2,x:16,y:78},{g:4,x:38.5,y:78},{g:6,x:61.5,y:78}];
+const gate=document.getElementById('hGate'),knob=document.getElementById('knob');
+SLOTS.forEach(s=>{const b=document.createElement('button');b.className='h-slot';b.textContent=s.g;b.dataset.g=s.g;b.style.left=s.x+'%';b.style.top=s.y+'%';b.onclick=()=>shiftGear(s.g);gate.appendChild(b);});
+
+function bindPedal(el,key){let down=false;const setV=e=>{const r=el.getBoundingClientRect();IN[key]=Math.max(0.4,Math.min(1,(1-(e.clientY-r.top)/r.height)*1.2));el.querySelector('.pedal-fill').style.height=(IN[key]*100)+'%';};el.onpointerdown=e=>{initAudio();el.setPointerCapture(e.pointerId);down=true;setV(e);};el.onpointermove=e=>{if(down)setV(e);};el.onpointerup=el.onpointercancel=()=>{down=false;IN[key]=0;el.querySelector('.pedal-fill').style.height='0%';};}
+bindPedal(document.getElementById('pClutch'),'clutch');bindPedal(document.getElementById('pBrake'),'brake');bindPedal(document.getElementById('pGas'),'gas');
+
+const wEl=document.getElementById('wheel');let wDrag=false,lastA=0,vDeg=0;
+const pAng=(cx,cy)=>{const r=wEl.getBoundingClientRect();return Math.atan2(cy-(r.top+r.height/2),cx-(r.left+r.width/2))*180/Math.PI;};
+wEl.onpointerdown=e=>{wEl.setPointerCapture(e.pointerId);wDrag=true;vDeg=S.steer;lastA=pAng(e.clientX,e.clientY);IN.wheelDeg=vDeg;};
+wEl.onpointermove=e=>{if(!wDrag)return;const c=pAng(e.clientX,e.clientY);let d=c-lastA;if(d>180)d-=360;if(d<-180)d+=360;lastA=c;vDeg=Math.max(-450,Math.min(450,vDeg+d*1.45));IN.wheelDeg=vDeg;};
+wEl.onpointerup=wEl.onpointercancel=()=>{wDrag=false;IN.wheelDeg=null;};
+
+const stage=document.getElementById('stage'); let hDrag=false,hx=0;
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);hDrag=true;hx=e.clientX;};
+stage.onpointermove=e=>{if(!hDrag)return;const dx=e.clientX-hx;hx=e.clientX;window.setHeadLook(S.headTarget+dx*0.3);};
+stage.onpointerup=stage.onpointercancel=()=>{hDrag=false;};
+stage.ondblclick=()=>window.setHeadLook(0);
+
+window.onkeydown=e=>{const k=e.key.toLowerCase();if(keys.has(k))return;keys.add(k);if(k==='k')window.toggleIgnition();else if(k===' '){e.preventDefault();window.toggleHandbrake();}else if(k==='b')window.toggleRetarder();else if(k==='h')window.playHorn();else if(k==='l')window.toggleLights();else if(k==='x')window.toggleWipers();else if(k==='v')window.setHeadLook(0);else if(k==='n')shiftGear('N');else if(k==='r')shiftGear('R');else if('123456'.includes(k))shiftGear(Number(k));};
+window.onkeyup=e=>keys.delete(e.key.toLowerCase());
+
+function updateUI(){
+  document.getElementById('gearTxt').textContent=S.gear==='N'?'BOŞ (N)':S.gear==='R'?'GERİ (R)':S.gear+'. VİTES';
+  document.getElementById('gearBig').textContent=S.gear;
+  const slot=SLOTS.find(x=>x.g===S.gear)||SLOTS[4];
+  knob.style.left=slot.x+'%';knob.style.top=slot.y+'%';knob.textContent=S.gear;
+  document.querySelectorAll('.h-slot').forEach(b=>b.classList.toggle('active',String(b.dataset.g)===String(S.gear)));
+  const ign=document.getElementById('swIgn');ign.className='sw '+(S.on?'on':'warn');ign.textContent=S.on?'AÇIK':'KONTAK';
+  document.getElementById('swHb').className='sw '+(S.hb?'red':'');
+  document.getElementById('swRtd').className='sw '+(S.rtd?'sky':'');
+  document.getElementById('swLight').className='sw '+(S.lights?'on':'');
+  document.getElementById('swWip').className='sw '+(S.wipers?'on':'');
+}
+updateUI();
+
+// --- THREE.JS 3D KOKPİT + CANLI AYNALAR + IŞIKLAR + TRAFİK ---
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(window.innerWidth,window.innerHeight);
+stage.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x281e34); scene.fog=new THREE.FogExp2(0x281e34,0.0046);
+const camera=new THREE.PerspectiveCamera(62,window.innerWidth/window.innerHeight,0.1,420);
+const mirLRT=new THREE.WebGLRenderTarget(160,260), mirRRT=new THREE.WebGLRenderTarget(160,260);
+const mirLCam=new THREE.PerspectiveCamera(44,160/260,0.3,200), mirRCam=new THREE.PerspectiveCamera(44,160/260,0.3,200);
+
+scene.add(new THREE.HemisphereLight(0xffb478,0x1e293b,0.95));
+const sun=new THREE.DirectionalLight(0xffcf96,1.85);sun.position.set(24,36,20);scene.add(sun);
+
+const ac=document.createElement('canvas');ac.width=512;ac.height=512;const actx2=ac.getContext('2d');
+actx2.fillStyle='#242932';actx2.fillRect(0,0,512,512);actx2.fillStyle='#e2e8f0';actx2.fillRect(14,0,12,512);actx2.fillRect(486,0,12,512);
+actx2.fillStyle='rgba(241,245,249,0.88)';for(let y=20;y<512;y+=128){actx2.fillRect(168,y,8,72);actx2.fillRect(336,y,8,72);}
+const asphaltTex=new THREE.CanvasTexture(ac);asphaltTex.colorSpace=THREE.SRGBColorSpace;asphaltTex.wrapT=THREE.RepeatWrapping;
+
+const SEGS=64,roadGeo=new THREE.BufferGeometry(),posArr=new Float32Array((SEGS+1)*2*3),uvs=new Float32Array((SEGS+1)*2*2),idx=[];
+const lT=new THREE.BufferGeometry(),rT=new THREE.BufferGeometry(),lPos=new Float32Array((SEGS+1)*2*3),rPos=new Float32Array((SEGS+1)*2*3);
+for(let i=0;i<=SEGS;i++){uvs[i*4]=0;uvs[i*4+1]=(i/SEGS)*12;uvs[i*4+2]=1;uvs[i*4+3]=(i/SEGS)*12;if(i<SEGS){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}}
+roadGeo.setAttribute('position',new THREE.BufferAttribute(posArr,3));roadGeo.setAttribute('uv',new THREE.BufferAttribute(uvs,2));roadGeo.setIndex(idx);
+scene.add(new THREE.Mesh(roadGeo,new THREE.MeshStandardMaterial({map:asphaltTex,roughness:0.8})));
+lT.setAttribute('position',new THREE.BufferAttribute(lPos,3));lT.setIndex(idx);rT.setAttribute('position',new THREE.BufferAttribute(rPos,3));rT.setIndex(idx);
+const gMat=new THREE.MeshStandardMaterial({color:0x1b2b1f,roughness:0.94});scene.add(new THREE.Mesh(lT,gMat),new THREE.Mesh(rT,gMat));
+
+// Detaylı 3D Kokpit + Hareketli 3D Direksiyon + Kapılar + Gerçek Aynalar
+const cabRoot=new THREE.Group();scene.add(cabRoot);
+const cabSusp=new THREE.Group();cabSusp.position.set(0,0.9,1.5);cabRoot.add(cabSusp);
+const trimM=new THREE.MeshStandardMaterial({color:0x141922,roughness:0.74});
+const doorM=new THREE.MeshStandardMaterial({color:0x1c2430,roughness:0.82});
+const hoodM=new THREE.MeshPhysicalMaterial({color:curTruck().color,metalness:0.42,roughness:0.28,clearcoat:0.85});
+const dashDeck=new THREE.Mesh(new THREE.BoxGeometry(2.58,0.24,0.70),doorM);dashDeck.position.set(0.14,1.46,1.66);
+const binnacle=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.16,0.28),trimM);binnacle.position.set(0.42,1.64,1.58);
+const nose=new THREE.Mesh(new THREE.BoxGeometry(2.36,0.07,0.28),hoodM);nose.position.set(0.14,1.52,2.04);
+const steerBase=new THREE.Group();steerBase.position.set(0.42,1.59,1.38);steerBase.rotation.x=0.36;
+const wheel3d=new THREE.Group();
+wheel3d.add(new THREE.Mesh(new THREE.TorusGeometry(0.185,0.020,10,32),trimM),new THREE.Mesh(new THREE.BoxGeometry(0.30,0.036,0.022),doorM),new THREE.Mesh(new THREE.BoxGeometry(0.04,0.15,0.022),doorM));
+steerBase.add(wheel3d);
+
+const pilGeo=new THREE.BoxGeometry(0.075,1.34,0.085);
+const pilL=new THREE.Mesh(pilGeo,trimM);pilL.position.set(1.16,2.02,1.82);pilL.rotation.x=0.14;
+const pilR=new THREE.Mesh(pilGeo,trimM);pilR.position.set(-0.88,2.02,1.82);pilR.rotation.x=0.14;
+const doorL=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.72,1.68),doorM);doorL.position.set(1.22,1.20,1.04);
+const doorR=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.72,1.68),doorM);doorR.position.set(-0.94,1.20,1.04);
+const roof=new THREE.Mesh(new THREE.BoxGeometry(2.5,0.14,2.25),trimM);roof.position.set(0.14,2.66,0.78);
+const backWall=new THREE.Mesh(new THREE.BoxGeometry(2.42,2.2,0.16),trimM);backWall.position.set(0.14,1.65,-0.32);
+
+mirLRT.texture.colorSpace=THREE.SRGBColorSpace;mirLRT.texture.wrapS=THREE.RepeatWrapping;mirLRT.texture.repeat.x=-1;mirLRT.texture.offset.x=1;
+mirRRT.texture.colorSpace=THREE.SRGBColorSpace;mirRRT.texture.wrapS=THREE.RepeatWrapping;mirRRT.texture.repeat.x=-1;mirRRT.texture.offset.x=1;
+const podGeo=new THREE.BoxGeometry(0.24,0.50,0.10), glassGeo=new THREE.PlaneGeometry(0.20,0.44);
+const podL=new THREE.Group();podL.position.set(1.36,1.94,1.62);podL.rotation.y=-2.42;
+const mirLH=new THREE.Mesh(podGeo,hoodM);mirLH.position.set(0,0,-0.02);
+const mirLG=new THREE.Mesh(glassGeo,new THREE.MeshBasicMaterial({map:mirLRT.texture,side:THREE.DoubleSide}));mirLG.position.set(0,0,0.048);
+podL.add(mirLH,mirLG);
+const podR=new THREE.Group();podR.position.set(-1.08,1.94,1.62);podR.rotation.y=2.24;
+const mirRH=new THREE.Mesh(podGeo,hoodM);mirRH.position.set(0,0,-0.02);
+const mirRG=new THREE.Mesh(glassGeo,new THREE.MeshBasicMaterial({map:mirRRT.texture,side:THREE.DoubleSide}));mirRG.position.set(0,0,0.048);
+podR.add(mirRH,mirRG);
+
+const wipGeo=new THREE.BoxGeometry(0.025,0.62,0.02);wipGeo.translate(0,0.31,0);
+const wipL=new THREE.Mesh(wipGeo,trimM);wipL.position.set(0.58,1.56,1.96);
+const wipR=new THREE.Mesh(wipGeo,trimM);wipR.position.set(-0.18,1.56,1.96);
+const beam=new THREE.SpotLight(0xfff4d2,28,100,Math.PI/5.2,0.55,1.15);beam.position.set(0.14,1.35,1.8);beam.target.position.set(0.14,0.1,30);
+cabSusp.add(dashDeck,binnacle,nose,steerBase,pilL,pilR,doorL,doorR,roof,backWall,podL,podR,wipL,wipR,beam,beam.target);
+
+// Trafik araçları & Trafik ışığı takları
+const tMeshes=TRAFFIC.map(v=>{const m=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.25,4.3),new THREE.MeshStandardMaterial({color:v.col,roughness:0.35}));scene.add(m);return m;});
+const sMeshes=SIGNALS.map(()=>{
+  const g=new THREE.Group(),st=new THREE.MeshStandardMaterial({color:0x475569});
+  const l1=new THREE.Mesh(new THREE.BoxGeometry(0.28,7,0.28),st);l1.position.set(-7,3.5,0);
+  const l2=new THREE.Mesh(new THREE.BoxGeometry(0.28,7,0.28),st);l2.position.set(7,3.5,0);
+  const bm=new THREE.Mesh(new THREE.BoxGeometry(14.3,0.4,0.3),st);bm.position.set(0,6.7,0);
+  const rM=new THREE.MeshStandardMaterial({color:0x450a0a,emissive:0xef4444,emissiveIntensity:0.1});
+  const yM=new THREE.MeshStandardMaterial({color:0x451a03,emissive:0xf59e0b,emissiveIntensity:0.1});
+  const gM=new THREE.MeshStandardMaterial({color:0x052e16,emissive:0x10b981,emissiveIntensity:2.5});
+  const rB=new THREE.Mesh(new THREE.SphereGeometry(0.26),rM);rB.position.set(0,6.1,-0.25);
+  const yB=new THREE.Mesh(new THREE.SphereGeometry(0.26),yM);yB.position.set(0,5.55,-0.25);
+  const gB=new THREE.Mesh(new THREE.SphereGeometry(0.26),gM);gB.position.set(0,5.0,-0.25);
+  g.add(l1,l2,bm,rB,yB,gB);scene.add(g);return{g,rM,yM,gM};
+});
+
+window.onresize=()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);};
+function roadElev(z){return -(0.056/0.0034)*Math.cos(z*0.0034+0.45)-(0.028/0.0014)*Math.cos(z*0.0014);}
+function roadSlope(z){return Math.sin(z*0.0034+0.45)*0.056+Math.sin(z*0.0014)*0.028;}
+function roadPt(z){const r=z-S.dist;return{x:S.curve*r*Math.abs(r)*0.0022,y:roadElev(z)-roadElev(S.dist)};}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(window.innerHeight>window.innerWidth+10){requestAnimationFrame(loop);return;}
+  const gas=Math.max(IN.gas,keys.has('w')?1:0),brk=Math.max(IN.brake,keys.has('s')?1:0),cl=Math.max(IN.clutch,keys.has('c')?1:0);
+  const stIn=(keys.has('a')?-1:0)+(keys.has('d')?1:0);
+  const totalMassKg=8400+S.tons*1000, loadFactor=totalMassKg/24000, eng=Math.pow(Math.max(0,1-cl),1.25), ratio=RATIOS[S.gear]*3.18;
+  const spec=curTruck();
+
+  if(!S.on) S.rpm=Math.max(0,S.rpm-900*dt);
+  else if(S.gear==='N'||eng<0.12) S.rpm+=((620+gas*1700)-S.rpm)*Math.min(1,7*dt);
+  else{const wr=(S.v/(2*Math.PI*0.52))*60;S.rpm=Math.max(520,Math.min(2500,S.rpm+(Math.abs(wr*ratio)*eng+(620+gas*(1300-S.tons*6))*(1-eng)-S.rpm)*Math.min(1,(11/Math.max(0.85,loadFactor*0.72))*dt)));}
+
+  let f=0;
+  if(S.on&&S.gear!=='N'&&eng>0.05){
+    f=((1300+gas*1150)*(spec.tq/2500)*ratio*0.88)/0.52*eng;
+    if(gas<0.05&&Math.abs(S.v)>0.8) f-=Math.sign(S.v)*(2400+Math.abs(ratio)*340)*eng;
+  }
+  const aero=3.2*S.v*Math.abs(S.v),rollR=S.v!==0?Math.sign(S.v)*totalMassKg*9.81*0.0072:0,slopeF=totalMassKg*9.81*S.slope;
+  const brkF=(S.hb?220000:0)+brk*145000+(S.rtd&&S.v>2?52000:0);
+  const netP=f-aero-rollR-slopeF,prevV=S.v;
+  if(Math.abs(S.v)<0.2&&(S.hb||brk>0.1)&&brkF>=Math.abs(netP))S.v=0;
+  else{const bSign=S.v!==0?Math.sign(S.v):Math.sign(netP);S.v=Math.max(-9.5,Math.min(33.5,S.v+((netP-bSign*Math.min(brkF,totalMassKg*Math.abs(S.v)/Math.max(0.01,dt)+Math.abs(netP)))/totalMassKg)*dt));}
+
+  const prevD=S.dist; S.dist=Math.max(0,S.dist+S.v*dt);
+  S.curve=Math.sin(S.dist*0.0042)*0.45; S.slope=roadSlope(S.dist);
+  const spdLimit=S.slope<-0.045?70:85, spdKmh=Math.abs(S.v)*3.6;
+  document.getElementById('spdLimit').textContent=spdLimit;
+  S.spdCool=Math.max(0,S.spdCool-dt);
+  if(spdKmh>spdLimit+5&&S.spdCool<=0){S.spdCool=8;S.fines+=300;playFineBeep();setBanner('CEZA (-€300): Hız sınırı aşıldı!');}
+
+  SIGNALS.forEach((sg,idx)=>{
+    sg.t-=dt;if(sg.t<=0){sg.phase=sg.phase==='green'?'yellow':sg.phase==='yellow'?'red':'green';sg.t=sg.phase==='green'?11:sg.phase==='yellow'?3:9.5;}
+    if(!sg.crossed&&prevD<sg.z&&S.dist>=sg.z){sg.crossed=true;if(sg.phase==='red'&&spdKmh>6){S.fines+=450;playFineBeep();setBanner('CEZA (-€450): Kırmızı ışıkta geçildi!');}}
+    if(sg.z<S.dist-60)sg.z+=1600,sg.crossed=false;
+    const rc=roadPt(sg.z); sMeshes[idx].g.position.set(rc.x,rc.y,sg.z-S.dist);
+    sMeshes[idx].rM.emissiveIntensity=sg.phase==='red'?3.2:0.08; sMeshes[idx].yM.emissiveIntensity=sg.phase==='yellow'?3.0:0.08; sMeshes[idx].gM.emissiveIntensity=sg.phase==='green'?2.8:0.08;
+  });
+
+  TRAFFIC.forEach((v,idx)=>{
+    const redAhead=SIGNALS.some(s=>(s.phase==='red'||s.phase==='yellow')&&s.z-v.z>4&&s.z-v.z<42);
+    v.v+=( (redAhead?0:v.cv) - v.v )*Math.min(1,2.5*dt);
+    v.z+=v.v*dt;
+    if(v.z<S.dist-55) v.z=v.id<=2?S.dist-24-v.id*9:S.dist+480+v.id*70;
+    if(v.z>S.dist+750) v.z=S.dist+220+v.id*50;
+    const rc=roadPt(v.z); tMeshes[idx].position.set(rc.x+v.lane*4.55,rc.y+0.65,v.z-S.dist);
+  });
+
+  if(IN.wheelDeg!==null)S.steer+=(IN.wheelDeg-S.steer)*Math.min(1,14*dt);
+  else if(stIn!==0)S.steer=Math.max(-450,Math.min(450,S.steer+stIn*340*dt));
+  else if(Math.abs(S.v)>0.8)S.steer-=Math.sign(S.steer)*Math.min(Math.abs(S.steer),160*dt);
+  S.lane=Math.max(-0.92,Math.min(0.92,S.lane+((S.steer/450)*S.v*0.095-S.curve*S.v*0.011)*dt));
+
+  const wScale=0.72+loadFactor*0.32;
+  S.pitch+=(-((S.v-prevV)/Math.max(0.001,dt))*0.65*wScale-S.pitch)*Math.min(1,7*dt);
+  S.roll+=(-((S.steer/450)*Math.min(1.6,Math.abs(S.v)*0.068)*3.1*wScale)-S.roll)*Math.min(1,6.5*dt);
+  S.yaw+=(((S.steer/450)*(S.v>=0?11:-11))-S.yaw)*Math.min(1,8.5*dt);
+  S.headYaw+=(S.headTarget-S.headYaw)*Math.min(1,10*dt);
+  if(S.wipers)S.wiperPhase+=dt*4.4;
+
+  asphaltTex.offset.y=-(S.dist/26)%1;
+  const pa=roadGeo.attributes.position,la=lT.attributes.position,ra=rT.attributes.position;
+  for(let i=0;i<=SEGS;i++){const rz=-32+(i/SEGS)*300,rc=roadPt(S.dist+rz);pa.setXYZ(i*2,rc.x-6.2,rc.y,rz);pa.setXYZ(i*2+1,rc.x+6.2,rc.y,rz);la.setXYZ(i*2,rc.x-95,rc.y-0.55,rz);la.setXYZ(i*2+1,rc.x-6.1,rc.y-0.16,rz);ra.setXYZ(i*2,rc.x+6.1,rc.y-0.16,rz);ra.setXYZ(i*2+1,rc.x+95,rc.y-0.55,rz);}
+  pa.needsUpdate=true;la.needsUpdate=true;ra.needsUpdate=true;roadGeo.computeVertexNormals();
+
+  const tx=S.lane*4.55,yawRad=THREE.MathUtils.degToRad(-S.yaw),slopeRad=Math.atan(S.slope);
+  cabRoot.position.set(tx,0,0);cabRoot.rotation.set(-slopeRad*0.85,yawRad,0);
+  cabSusp.rotation.x=THREE.MathUtils.degToRad(S.pitch);cabSusp.rotation.z=THREE.MathUtils.degToRad(S.roll);
+  wheel3d.rotation.z=THREE.MathUtils.degToRad(S.steer);
+  const wAng=S.wipers?-1.42+Math.abs(Math.sin(S.wiperPhase))*1.35:-1.46; wipL.rotation.z=wAng;wipR.rotation.z=wAng; beam.intensity=S.lights?28:0;
+
+  // Yan Ayna Renderları
+  cabRoot.visible=false;
+  const br=roadPt(S.dist-42);
+  mirLCam.position.set(tx+1.48,2.75,2.2);mirLCam.lookAt(br.x+tx+2.1,br.y+1.85,-42);renderer.setRenderTarget(mirLRT);renderer.render(scene,mirLCam);
+  mirRCam.position.set(tx-1.24,2.75,2.2);mirRCam.lookAt(br.x+tx-1.9,br.y+1.85,-42);renderer.setRenderTarget(mirRRT);renderer.render(scene,mirRCam);
+  renderer.setRenderTarget(null);cabRoot.visible=true;
+
+  const camX=tx+0.42*Math.cos(yawRad)+2.38*Math.sin(yawRad),camZ=2.38*Math.cos(yawRad)-0.42*Math.sin(yawRad);
+  camera.position.set(camX,2.74,camZ);
+  const a=roadPt(S.dist+52), baseTgt=new THREE.Vector3(a.x*0.65+tx+Math.sin(yawRad)*16,a.y+2.02-S.pitch*0.18+Math.sin(slopeRad)*18,52);
+  const fwd=baseTgt.clone().sub(camera.position).normalize(), lft=new THREE.Vector3(0,1,0).cross(fwd).normalize(), hy=THREE.MathUtils.degToRad(S.headYaw);
+  camera.lookAt(camera.position.clone().addScaledVector(fwd,Math.cos(hy)*24).addScaledVector(lft,Math.sin(hy)*24));
+  camera.rotation.z+=THREE.MathUtils.degToRad(S.roll*0.45);
+  renderer.render(scene,camera);
+
+  if(actx&&engGain){
+    const t=actx.currentTime,ps=spec.sound;
+    if(S.on){
+      const rn=S.rpm/2450,fFreq=ps.bHz+rn*(ps.mHz-ps.bHz),jake=brk>0.2&&S.gear!=='N'&&S.rpm>1050&&gas<0.1?0.075:0;
+      bankA.frequency.setTargetAtTime(fFreq,t,0.04);bankB.frequency.setTargetAtTime(fFreq+ps.det*(1+rn*.4),t,0.04);
+      subOsc.frequency.setTargetAtTime(fFreq*0.5,t,0.04);lfoOsc.frequency.setTargetAtTime((Math.max(450,S.rpm)/60)*ps.lfo,t,0.04);
+      exOsc.frequency.setTargetAtTime(fFreq*ps.ex,t,0.05);
+      filt.frequency.setTargetAtTime(ps.fBase+rn*380+gas*240+jake*750,t,0.05);
+      engGain.gain.setTargetAtTime(0.06+rn*0.075+gas*0.05,t,0.05);exGain.gain.setTargetAtTime(0.04+gas*0.06+rn*0.03+jake,t,0.05);
+      if(roadGain)roadGain.gain.setTargetAtTime(Math.min(1,spdKmh/100)*0.055,t,0.08);
+    }else{engGain.gain.setTargetAtTime(0,t,0.08);exGain.gain.setTargetAtTime(0,t,0.08);if(roadGain)roadGain.gain.setTargetAtTime(0,t,0.08);}
+  }
+
+  wEl.style.transform='rotate('+S.steer+'deg)';document.getElementById('steerTxt').textContent=Math.round(S.steer)+'°';
+  document.getElementById('rpmVal').textContent=Math.round(S.rpm);document.getElementById('spdVal').textContent=Math.round(spdKmh);
+  document.getElementById('distVal').textContent=Math.round(S.dist)+'m';
+  const nxtS=SIGNALS.find(x=>x.z>S.dist&&x.z-S.dist<175), sb=document.getElementById('sigBadge');
+  if(nxtS){sb.className='pill '+(nxtS.phase==='red'?'red':'green');sb.textContent=(nxtS.phase==='red'?'KIRMIZI ':nxtS.phase==='yellow'?'SARI ':'Yeşil ')+Math.round(nxtS.z-S.dist)+'m';}
+  else{sb.className='pill green';sb.textContent='Yol Açık';}
+  const fb=document.getElementById('fineBadge');fb.style.display=S.fines>0?'block':'none';fb.textContent='Ceza: -€'+S.fines;
+  const spPct=Math.round(S.slope*100),slB=document.getElementById('slopeBadge');
+  slB.style.display=Math.abs(spPct)>=3?'block':'none';slB.textContent=spPct<0?'İniş '+spPct+'%':'Yokuş +'+spPct+'%';
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

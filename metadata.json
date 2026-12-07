@@ -1,0 +1,8 @@
+{
+  "name": "EuroTruck PySim Studio",
+  "description": "ETS 2 benzeri debriyajlı, manuel vitesli, direksiyon kontrollü tır simülasyonu ve Android APK dönüşüm rehberli Python Kivy kaynak kodu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
